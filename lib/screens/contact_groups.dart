@@ -59,14 +59,9 @@ class _ContactGroupsView extends StatelessWidget{
                         trailing: _buildTrailing(contactList.contacts, context),
                         onTap: () => onListSelected(contactList),
                     ),
-                    Row(
-                      children: [
-                        Container(width: 1, color: CupertinoColors.separator),
-                        const Padding(padding: EdgeInsets.all(16),
-                        child: OpenContactFormButton(),
+                    Padding(padding: EdgeInsets.all(16),
+                        child: OpenContactFormButton( selectedListId: selectedListId),
                         ),
-                      ],
-                    )
                   ]
                 );
               }

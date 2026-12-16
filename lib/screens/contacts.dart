@@ -241,6 +241,17 @@ class _ContactFormState extends State<ContactForm>{
 
   @override
   Widget build(BuildContext context){
+    return ValueListenableBuilder(
+      valueListenable: contactGroupsModel.listsNotifier, 
+      builder: (context, groups, _){
+        ContactGroup? selectedGroup;
+        for(final group in groups){
+          if(group.id == _selectedGroupId){
+            selectedGroup = group;
+            break;
+          }
+        }
+        selectedGroup ??= groups.isNotEmpty ? groups.first : null;
     return Form(
       key: _formKey,
       autovalidateMode: AutovalidateMode.onUserInteraction,
@@ -272,6 +283,27 @@ class _ContactFormState extends State<ContactForm>{
                   return null;
                 },
               ),
+              CupertinoListTile(
+                title: const Text('Category'),
+                trailing: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      selectedGroup?.label ?? 'All iPhone',
+                      style: const TextStyle(
+                        color: Color.fromARGB(153, 255, 255, 255),
+                      ),
+                    ),
+                    const SizedBox(width: 4),
+                    const Icon(
+                      CupertinoIcons.chevron_up_chevron_down,
+                      size: 16,
+                      color: CupertinoColors.tertiaryLabel,
+                    ),
+                  ],
+                ),
+                onTap: () => _pickGroup(groups),
+              ),
 
             ]
           ),
@@ -284,5 +316,6 @@ class _ContactFormState extends State<ContactForm>{
         ],
       ) 
     );
+  });
   }
 }
