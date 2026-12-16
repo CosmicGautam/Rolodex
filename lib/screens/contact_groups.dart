@@ -1,6 +1,7 @@
 import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:rolodex/data/contact.dart';
 import 'package:rolodex/data/contact_group.dart';
+import 'package:rolodex/screens/adaptive_layout.dart';
 import 'package:rolodex/screens/contacts.dart';
 import '../main.dart';
 
@@ -57,6 +58,14 @@ class _ContactGroupsView extends StatelessWidget{
                         title: Text(contactList.label),
                         trailing: _buildTrailing(contactList.contacts, context),
                         onTap: () => onListSelected(contactList),
+                    ),
+                    Row(
+                      children: [
+                        Container(width: 1, color: CupertinoColors.separator),
+                        const Padding(padding: EdgeInsets.all(16),
+                        child: OpenContactFormButton(),
+                        ),
+                      ],
                     )
                   ]
                 );

@@ -110,9 +110,55 @@ class ContactGroupsModel{
   final ValueNotifier<List<ContactGroup>> _listsNotifier;
   ValueNotifier<List<ContactGroup>> get listsNotifier => _listsNotifier;
   List<ContactGroup> get lists => _listsNotifier.value;
-  ContactGroup findContactList(int id){
-    return lists[id];
+
+  int _nextId = allContacts.length;
+
+  ContactGroup? findContactList(int id){
+    for(final group in lists){
+      if(group.id == id){
+        return group;
+      }
+    }
+    return null;
   }
+
+  Contact addContact({
+    required String fname,
+    String? mname,
+    required String lname,
+    String? suffix,
+    int targetGroupID = 0,
+  }){
+    final cleanedMname = (mname == null || mname.trim().isEmpty) ? null : mname.trim();
+    final cleanedSuffix = (suffix == null || suffix.trim().isEmpty) ? null : suffix.trim();
+
+    final newContact =Contact(
+      id: _nextId++, 
+      fname: fname.trim(),
+      mname: cleanedMname, 
+      lname: lname.trim(),
+      suffix: cleanedSuffix,
+    );
+    allContacts.add(newContact);
+
+    final updatedLists = lists.map((group){
+      if(group.id == 0 || group.id == targetGroupID){
+        final updatedContacts = List<Contact>.from(group.contacts)..add(newContact);
+        _sortContacts(updatedContacts);
+        return ContactGroup._internal(
+          id: group.id, 
+          label: group.label,
+          permanent: group.permanent,
+          title: group.title,
+          contacts: updatedContacts,
+          );
+      }
+      return group;
+    }).toList();
+    _listsNotifier.value = updatedLists;
+    return newContact;
+  }
+
   void dispose(){
     _listsNotifier.dispose();
   }

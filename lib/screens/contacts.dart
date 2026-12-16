@@ -1,4 +1,5 @@
 import 'package:cupertino_ui/cupertino_ui.dart';
+import 'package:flutter/material.dart';
 import 'package:rolodex/data/contact_group.dart';
 import 'package:rolodex/main.dart';
 import 'package:rolodex/data/contact.dart';
@@ -27,11 +28,11 @@ class _ContactsListsView extends StatelessWidget{
         valueListenable: contactGroupsModel.listsNotifier, 
         builder: (context, contactGroups, child){
           final contactList = contactGroupsModel.findContactList(listId);
-          final contacts = contactList.alphabetizedContacts;
+          final contacts = contactList?.alphabetizedContacts;
           return CustomScrollView(
             slivers:[
               CupertinoSliverNavigationBar.search(
-                largeTitle: Text(contactList.title),
+                largeTitle: Text(contactList!.title),
                 automaticallyImplyLeading: automaticallyImplyLeading,
                 searchField: const CupertinoSearchTextField(
                   suffixIcon: Icon(CupertinoIcons.mic_fill),
@@ -41,7 +42,7 @@ class _ContactsListsView extends StatelessWidget{
               SliverList.list(
                 children: [
                   const SizedBox(height: 20),
-                  ...contacts.keys.map(
+                  ...contacts!.keys.map(
                     (initial) => ContactListSection(lastInitial: initial, contacts: contacts[initial]!)
                   )
                 ],
@@ -91,7 +92,7 @@ class ContactListSection extends StatelessWidget {
               for (final Contact contact in contacts)
                 CupertinoListTile(
                   padding: const EdgeInsets.all(0),
-                  title: Text('${contact.fname} ${contact.lname}'),
+                  title: Text(' ${contact.fname}  ${contact.lname}'),
                 ),
             ],
           ),
@@ -108,5 +109,180 @@ class ContactListDetail extends StatelessWidget{
   @override
   Widget build(BuildContext context){
     return _ContactsListsView(listId: listId, automaticallyImplyLeading: false);
+  }
+}
+
+
+class ContactFormPage extends StatelessWidget{
+  const ContactFormPage({super.key, this.initialGroupId});
+  final int? initialGroupId;
+
+  @override
+  Widget build(BuildContext context){
+    return CupertinoPageScaffold(
+      navigationBar: const CupertinoNavigationBar(
+        middle: Text('Contact Form'),
+      ),
+      child:  SafeArea(
+        child: Padding(
+          padding: EdgeInsets.all(16.0), 
+          child: ContactForm(initialGroupId: initialGroupId),
+          ),
+        ),
+    );
+  }
+}
+
+class ContactForm extends StatefulWidget{
+  const ContactForm({super.key, this.initialGroupId});
+  final int? initialGroupId;
+  @override
+  State<ContactForm> createState ()=> _ContactFormState();
+}
+
+class _ContactFormState extends State<ContactForm>{
+  final GlobalKey<FormState> _formKey = GlobalKey<FormState>();
+  final TextEditingController _firstNameController = TextEditingController();
+  final TextEditingController _middleNameController = TextEditingController();
+  final TextEditingController _lastNameController = TextEditingController();
+
+  late int _selectedGroupId; 
+  @override
+  void initState(){
+    super.initState();
+    final lists = contactGroupsModel.lists;
+    final hasInitial = 
+      widget.initialGroupId != null &&
+      lists.any((group) => group.id == widget.initialGroupId);
+      _selectedGroupId = hasInitial ? widget.initialGroupId!
+      : (lists.isNotEmpty ? lists.first.id : 0);
+  }
+
+  @override
+  void dispose(){
+    super.dispose();
+    _firstNameController.dispose();
+    _middleNameController.dispose();
+    _lastNameController.dispose();
+  }
+
+  void _submitForm(){
+    debugPrint("Submitting...");
+    final isValid = _formKey.currentState?.validate() ?? false;
+    debugPrint("Form: $isValid");
+    if(!isValid) return;
+
+    final middle = _middleNameController.text.trim();
+
+    final created = contactGroupsModel.addContact(
+      fname: _firstNameController.text,
+      mname: middle.isEmpty ? null : middle, 
+      lname: _lastNameController.text,
+      targetGroupID: _selectedGroupId,
+    );
+    debugPrint("Added ${created.id}: ${created.fname} ${created.lname}");
+
+    if(Navigator.of(context).canPop()){
+      Navigator.of(context).pop();
+    }
+  }
+
+  Future<void> _pickGroup(List<ContactGroup> groups) async{
+    if(groups.isEmpty) return;
+    final currentIndex = groups.indexWhere((g)=> g.id == _selectedGroupId);
+    int tempIndex = currentIndex >= 0 ? currentIndex: 0;
+    
+    await showCupertinoModalPopup<void>(
+      context: context, 
+      builder: (popupContext){
+        return Container(
+          height: 250,
+          color: CupertinoColors.systemBackground.resolveFrom(context),
+          child: Column(
+            children: [
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  CupertinoButton(
+                    child: const Text('Cancel'), 
+                    onPressed: ()=>Navigator.of(popupContext).pop()
+                  ),
+                  CupertinoButton(
+                    child: const Text('Done'), 
+                    onPressed: (){
+                      setState(() {
+                        _selectedGroupId = groups[tempIndex].id; 
+                      });
+                      Navigator.of(popupContext).pop();
+                    },
+                  ),
+                ],
+              ),
+              Expanded(
+                child: CupertinoPicker(
+                  scrollController: FixedExtentScrollController(
+                    initialItem: tempIndex,
+                  ),
+                  itemExtent: 36,
+                  onSelectedItemChanged: (index){
+                    tempIndex = index;
+                  },
+                  children:[
+                    for(final group in groups)
+                      Center(child: Text(group.label)),
+                  ]
+                ))
+            ],
+          ),
+        );
+      }
+    );
+  }
+
+  @override
+  Widget build(BuildContext context){
+    return Form(
+      key: _formKey,
+      autovalidateMode: AutovalidateMode.onUserInteraction,
+      child: Column(
+        children: [
+          CupertinoFormSection.insetGrouped(
+            children: [
+              CupertinoTextFormFieldRow(
+                controller: _firstNameController,
+                placeholder: 'First Name',
+                validator: (String? value){
+                  if(value==null || value.trim().isEmpty){
+                    return 'Required Field';
+                  }
+                  return null;
+                },
+              ),
+              CupertinoTextFormFieldRow(
+                controller: _middleNameController,
+                placeholder: 'Middle Name',
+              ),
+              CupertinoTextFormFieldRow(
+                controller: _lastNameController,
+                placeholder: 'Last Name',
+                validator: (String? value){
+                  if(value==null || value.trim().isEmpty){
+                    return 'Required Field';
+                  }
+                  return null;
+                },
+              ),
+
+            ]
+          ),
+          Padding(
+            padding: const .symmetric(vertical: 16.0),
+            child: ElevatedButton(
+              onPressed: _submitForm,
+            child: const Text('Submit')),  
+          )
+        ],
+      ) 
+    );
   }
 }

@@ -44,10 +44,48 @@ class _AdaptiveLayoutState extends State<AdaptiveLayout>{
               ),
             ),
             Container(width: 1, color: CupertinoColors.separator),
-            Expanded(child: ContactListDetail(listId: selectedListId)),
-            ],
+            Expanded(
+              child: 
+            Row(
+              children:[
+                Expanded(
+                  child: ContactListDetail(listId: selectedListId),
+                ),
+                // Container(width: 1, color: CupertinoColors.separator),
+                //   const Padding(padding: EdgeInsets.all(16),
+                //   child: OpenContactFormButton(),
+                //   ),
+              ]
+              )
+        )
+        ],
+        ),
+        ),
+    );
+  }
+}
+
+class OpenContactFormButton extends StatelessWidget{
+  const OpenContactFormButton({super.key, this.selectedListId});
+  final int? selectedListId;
+  @override
+  Widget build(BuildContext context){
+    return CupertinoPageScaffold(
+      child: SafeArea(child: Center(
+        child: SizedBox(
+          width: 200,
+          child: CupertinoButton.filled(
+            onPressed:(){
+              Navigator.of(context).push(
+                CupertinoPageRoute<void>(
+                  builder: (context) => ContactFormPage(initialGroupId: selectedListId),
+                )
+              );
+            },
+            child: const Text(' Add Contact')
           ),
         ),
+      )),
     );
   }
 }
