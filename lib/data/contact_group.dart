@@ -104,7 +104,7 @@ List<ContactGroup> generateSeedData() {
 }
 
 
-//Manage State CHanges
+//Manage State Changes
 class ContactGroupsModel{
   ContactGroupsModel(): _listsNotifier = ValueNotifier(generateSeedData());
   final ValueNotifier<List<ContactGroup>> _listsNotifier;
@@ -162,6 +162,77 @@ class ContactGroupsModel{
   void dispose(){
     _listsNotifier.dispose();
   }
-} 
 
+  void deleteContact(int contactId){
+    allContacts.removeWhere((contact)=> contact.id == contactId);
 
+    final upadatedLists = lists.map((group){
+      final remaining = group.contacts
+      .where((contact)=> contact.id != contactId)
+      .toList();
+      _sortContacts(remaining);
+      return ContactGroup._internal(
+        id: group.id, 
+        label: group.label,
+        permanent: group.permanent,
+        title: group.title,
+        contacts: remaining,  
+      );
+    }).toList();
+    _listsNotifier.value =upadatedLists;
+  }
+
+Contact? updateContact({
+  required int contactId,
+  required String fname,
+  String? mname,
+  required String lname,
+  String? suffix,
+  required int targetGroupID,
+}) {
+    final cleanedMname = (mname == null || mname.trim().isEmpty) ? null : mname.trim();
+    final cleanedSuffix = (suffix == null || suffix.trim().isEmpty) ? null : suffix.trim();
+
+    final updatedContact =Contact(
+      id: contactId, 
+      fname: fname.trim(),
+      mname: cleanedMname, 
+      lname: lname.trim(),
+      suffix: cleanedSuffix,
+    );
+    
+
+    final contactIndex = allContacts.indexWhere((c)=> c.id == contactId);
+    if(contactIndex == -1){
+      return null;
+    }
+    allContacts[contactIndex] = updatedContact;
+
+    final updatedLists = lists.map((group){
+      final containsContact = group.contacts.any((c)=> c.id == contactId);
+      final shouldBeInGroup = group.id == 0 || group.id == targetGroupID;
+      if(!containsContact && !shouldBeInGroup){
+        return group;
+      }
+      final nextContacts = group.contacts
+        .where((c)=> c.id != contactId)
+        .toList();
+      if(shouldBeInGroup){
+        nextContacts.add(updatedContact);
+        _sortContacts(nextContacts);
+      }
+      return ContactGroup._internal(
+        id: group.id, 
+        label: group.label,
+        permanent: group.permanent,
+        title: group.title,
+        contacts: nextContacts,
+      );
+
+    }).toList();
+
+    _listsNotifier.value =updatedLists;
+    return updatedContact;
+  }
+
+}

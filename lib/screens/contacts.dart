@@ -1,8 +1,10 @@
 import 'package:cupertino_ui/cupertino_ui.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:rolodex/data/contact_group.dart';
 import 'package:rolodex/main.dart';
 import 'package:rolodex/data/contact.dart';
+import 'package:rolodex/screens/adaptive_layout.dart';
+
 class ContactsListPage extends StatelessWidget{
   const ContactsListPage({super.key, required this.listId});
   final int listId;
@@ -20,6 +22,7 @@ class _ContactsListsView extends StatelessWidget{
   });
   final int listId;
   final bool automaticallyImplyLeading;
+  
 
   @override
   Widget build(BuildContext context){
@@ -29,6 +32,7 @@ class _ContactsListsView extends StatelessWidget{
         builder: (context, contactGroups, child){
           final contactList = contactGroupsModel.findContactList(listId);
           final contacts = contactList?.alphabetizedContacts;
+          
           return CustomScrollView(
             slivers:[
               CupertinoSliverNavigationBar.search(
@@ -92,7 +96,16 @@ class ContactListSection extends StatelessWidget {
               for (final Contact contact in contacts)
                 CupertinoListTile(
                   padding: const EdgeInsets.all(0),
-                  title: Text(' ${contact.fname}  ${contact.lname}'),
+                  title: Text(
+                    [
+                      contact.fname,
+                      if(contact.mname != null && contact.mname!.trim().isNotEmpty)
+                        contact.mname!.trim(),
+                      contact.lname,
+                      if(contact.suffix != null && contact.suffix!.trim().isNotEmpty)
+                        contact.suffix!.trim(),
+                    ].join(' ')
+                  ),
                 ),
             ],
           ),
@@ -112,9 +125,179 @@ class ContactListDetail extends StatelessWidget{
   }
 }
 
+class ContactDelete extends StatefulWidget{
+  const ContactDelete({super.key, this.listID});
+  final int? listID;
+
+  @override
+  State<ContactDelete> createState ()=> _ContactDeleteState();
+}
+
+class _ContactDeleteState extends State<ContactDelete>{
+  
+  void _confirmDelete(Contact contact){
+    showCupertinoDialog<void>(
+    context: context, 
+    builder: (BuildContext dialogContext)=> 
+    CupertinoAlertDialog(
+      title: const Text('Delete Contact'),
+      content: Text('Delete ${contact.fname} ${contact.lname}?'),
+      actions: <CupertinoDialogAction>[
+        CupertinoDialogAction(
+          isDefaultAction: true,
+          onPressed: () {
+            Navigator.of(dialogContext).pop();
+            },
+          child: const Text('Cancel'),
+        ),
+        CupertinoDialogAction(
+          isDestructiveAction: true,
+          onPressed: (){
+            contactGroupsModel.deleteContact(contact.id);
+            Navigator.of(dialogContext).pop();
+          },
+          child: const Text('Delete'),
+        )
+      ]
+    ));
+  }
+
+  @override 
+  Widget build(BuildContext context){
+    final targetId = widget.listID ?? 0;
+    return CupertinoPageScaffold(
+      navigationBar: const CupertinoNavigationBar(
+        middle: Text('Delete Contact'),
+      ),
+      child: SafeArea(
+        child: ValueListenableBuilder<List<ContactGroup>>(
+          valueListenable: contactGroupsModel.listsNotifier, 
+          builder: (context, groups, _){
+            ContactGroup? group;
+            for(final g in groups){
+              if(g.id == targetId){
+                group = g;
+                break;
+              }
+            }
+            final contacts = group?.contacts ?? const <Contact>[];
+            if(contacts.isEmpty){
+              return const Center(child: Text('No contacts in this list'));
+            }
+            return ListView.builder(
+              itemCount: contacts.length,
+              itemBuilder: (context, index){
+                final contact = contacts[index];
+              return _buildDismissibleContactTile(context, contact);
+              // return CupertinoListTile(title: Text(fullName),
+              //   trailing: CupertinoButton(
+              //     onPressed: ()=> _confirmDelete(contact),
+              //     child: const Icon(
+              //       CupertinoIcons.delete,
+              //       color: CupertinoColors.destructiveRed,
+              //     ), 
+              //     ),
+              // );
+              }
+            );
+          }
+        )    
+      ),
+    );
+  }
+
+  Widget _buildDismissibleContactTile(BuildContext context, Contact contact){
+    final String cSuffix = contact.suffix ?? ' ';
+
+    final fullName = contact.mname == null
+    ? '${contact.fname} ${contact.lname} $cSuffix '
+    : '${contact.fname} ${contact.mname} ${contact.lname} $cSuffix';
+
+    return Dismissible(
+      key: ValueKey<int>(contact.id), 
+      //Edit Swipe: startToEnd
+      background: Container(
+        color: CupertinoColors.activeBlue,
+        alignment: Alignment.centerRight,
+        padding: const EdgeInsets.symmetric(horizontal: 20),
+        child: const Icon(
+          CupertinoIcons.pencil,
+          color: CupertinoColors.white,
+        ),
+      ),
+      //Delete Swipe: endToStart
+      secondaryBackground: Container(
+        color: CupertinoColors.destructiveRed,
+        alignment: Alignment.centerRight,
+        padding: const EdgeInsets.symmetric(horizontal: 20),
+        child: const Icon(
+          CupertinoIcons.delete,
+          color: CupertinoColors.white,
+        ),
+      ),
+
+      confirmDismiss: (direction) async{
+        if (direction == DismissDirection.endToStart){
+
+        bool shouldDelete= false;
+        await showCupertinoDialog<void>(
+          context: context, 
+          builder: (dialogContext) => CupertinoAlertDialog(
+            title: const Text('Delete Contact'),
+            content: Text("Delete $fullName" ),
+            actions: [
+              CupertinoDialogAction(
+                isDefaultAction: true,
+                onPressed: (){
+                  shouldDelete = false;
+                  Navigator.of(dialogContext).pop();
+                },
+                child: const Text('Cancel')
+              ),
+              CupertinoDialogAction(
+                isDestructiveAction: true,
+                onPressed: (){
+                  shouldDelete = true;
+                  Navigator.of(dialogContext).pop();
+                },
+                child: const Text('Delete')
+              ),
+            ],
+          ),
+        );
+        return shouldDelete;
+        } else if(direction == DismissDirection.startToEnd){
+          Navigator.of(context).push(
+            CupertinoPageRoute<void>(
+              builder: (context)=> ContactFormPage(
+                initialContact: contact,
+                initialGroupId: contact.id,
+              )
+            )
+          );
+        }
+      },
+      onDismissed: (direction){
+        contactGroupsModel.deleteContact(contact.id);
+      },
+      child: CupertinoListTile(title: Text(fullName),
+      onTap: (){
+        Navigator.of(context).push(
+          CupertinoPageRoute<void>(
+            builder: (context) => ContactDetailPage(contactId: contact.id),
+          )
+        );
+      },
+      )
+    );
+  }
+
+}
+
 
 class ContactFormPage extends StatelessWidget{
-  const ContactFormPage({super.key, this.initialGroupId});
+  const ContactFormPage({super.key, this.initialGroupId, this.initialContact});
+  final Contact? initialContact;
   final int? initialGroupId;
 
   @override
@@ -134,8 +317,9 @@ class ContactFormPage extends StatelessWidget{
 }
 
 class ContactForm extends StatefulWidget{
-  const ContactForm({super.key, this.initialGroupId});
+  const ContactForm({super.key, this.initialGroupId, this.initialContact});
   final int? initialGroupId;
+  final Contact? initialContact;
   @override
   State<ContactForm> createState ()=> _ContactFormState();
 }
@@ -145,17 +329,38 @@ class _ContactFormState extends State<ContactForm>{
   final TextEditingController _firstNameController = TextEditingController();
   final TextEditingController _middleNameController = TextEditingController();
   final TextEditingController _lastNameController = TextEditingController();
+  final TextEditingController _suffixController= TextEditingController();
 
   late int _selectedGroupId; 
   @override
   void initState(){
     super.initState();
+    final contact = widget.initialContact;
     final lists = contactGroupsModel.lists;
     final hasInitial = 
       widget.initialGroupId != null &&
       lists.any((group) => group.id == widget.initialGroupId);
       _selectedGroupId = hasInitial ? widget.initialGroupId!
       : (lists.isNotEmpty ? lists.first.id : 0);
+    if (contact != null){
+      _firstNameController.text = contact.fname;
+      _middleNameController.text = contact.mname ?? '';
+      _lastNameController.text = contact.lname;
+      _suffixController.text = contact.suffix ?? '';
+    }
+    int? resolveGroupId = widget.initialGroupId;
+    if(resolveGroupId == null && contact != null){
+      for(final group in lists){
+        if(group.id== 0 && group.contacts.any((c)=> c.id == contact.id)){
+          resolveGroupId = group.id;
+          break;
+        }
+      }
+    }
+    final hasValidGroup = resolveGroupId != null && lists.any((g)=> g.id == resolveGroupId);
+    _selectedGroupId = hasValidGroup
+    ? resolveGroupId
+    : (lists.isNotEmpty ? lists.first.id : 0);
   }
 
   @override
@@ -173,11 +378,13 @@ class _ContactFormState extends State<ContactForm>{
     if(!isValid) return;
 
     final middle = _middleNameController.text.trim();
+    final suff = _suffixController.text.trim();
 
     final created = contactGroupsModel.addContact(
       fname: _firstNameController.text,
       mname: middle.isEmpty ? null : middle, 
       lname: _lastNameController.text,
+      suffix: suff.isEmpty ? null : suff,
       targetGroupID: _selectedGroupId,
     );
     debugPrint("Added ${created.id}: ${created.fname} ${created.lname}");
@@ -282,6 +489,10 @@ class _ContactFormState extends State<ContactForm>{
                   }
                   return null;
                 },
+              ),
+              CupertinoTextFormFieldRow(
+                controller: _suffixController,
+                placeholder: 'Suffix',
               ),
               CupertinoListTile(
                 title: const Text('Category'),

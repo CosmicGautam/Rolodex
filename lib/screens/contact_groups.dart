@@ -34,7 +34,9 @@ class _ContactGroupsView extends StatelessWidget{
       backgroundColor: CupertinoColors.extraLightBackgroundGray,
       child: CustomScrollView(
         slivers: [
-          const CupertinoSliverNavigationBar(largeTitle: Text('Lists')),
+          const CupertinoSliverNavigationBar(largeTitle: Text('Lists'),
+          transitionBetweenRoutes: false,
+          ),
           SliverFillRemaining(
             child: ValueListenableBuilder(
               valueListenable: contactGroupsModel.listsNotifier,
@@ -59,9 +61,14 @@ class _ContactGroupsView extends StatelessWidget{
                         trailing: _buildTrailing(contactList.contacts, context),
                         onTap: () => onListSelected(contactList),
                     ),
-                    Padding(padding: EdgeInsets.all(16),
+                    Padding(padding: EdgeInsetsGeometry.all(16),
                         child: OpenContactFormButton( selectedListId: selectedListId),
                         ),
+                    Padding(padding: EdgeInsetsGeometry.all(16),
+                        child: DeleteContactButton(),
+                        ),
+
+                        
                   ]
                 );
               }
@@ -106,3 +113,4 @@ class ContactGroupsSidebar extends StatelessWidget{
     );
   }
 }
+
