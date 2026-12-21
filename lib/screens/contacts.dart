@@ -47,7 +47,11 @@ class _ContactsListsView extends StatelessWidget{
                 children: [
                   const SizedBox(height: 20),
                   ...contacts!.keys.map(
-                    (initial) => ContactListSection(lastInitial: initial, contacts: contacts[initial]!)
+                    (initial) => ContactListSection(
+                      lastInitial: initial, 
+                      contacts: contacts[initial]!,
+                      listId: listId,
+                    )
                   )
                 ],
               )
@@ -64,10 +68,12 @@ class ContactListSection extends StatelessWidget {
     super.key,
     required this.lastInitial,
     required this.contacts,
+    required this.listId,
   });
 
   final String lastInitial;
   final List<Contact> contacts;
+  final int listId;
 
   @override
   Widget build(BuildContext context) {
@@ -103,10 +109,22 @@ class ContactListSection extends StatelessWidget {
                         contact.mname!.trim(),
                       contact.lname,
                       if(contact.suffix != null && contact.suffix!.trim().isNotEmpty)
-                        contact.suffix!.trim(),
+                        "\t\t\t---\t ${contact.suffix}",
                     ].join(' ')
                   ),
+                  onTap: () {
+                    debugPrint(
+                      'Opening contact ID: ${contact.id}, Group ID: $listId',
+                    );
+                    Navigator.of(context).push(
+                      CupertinoPageRoute<void>(
+                        builder: (context) => ContactDetailPage(contactId: contact.id),
+                        
+                      ),
+                    );
+                  },
                 ),
+                
             ],
           ),
         ],
@@ -208,10 +226,11 @@ class _ContactDeleteState extends State<ContactDelete>{
 
   Widget _buildDismissibleContactTile(BuildContext context, Contact contact){
     final String cSuffix = contact.suffix ?? ' ';
+    final targetId = widget.listID ?? 0;
 
     final fullName = contact.mname == null
-    ? '${contact.fname} ${contact.lname} $cSuffix '
-    : '${contact.fname} ${contact.mname} ${contact.lname} $cSuffix';
+    ? '${contact.fname} ${contact.lname} \t\t\t $cSuffix '
+    : '${contact.fname} ${contact.mname} ${contact.lname} \t\t\t $cSuffix';
 
     return Dismissible(
       key: ValueKey<int>(contact.id), 
@@ -271,7 +290,7 @@ class _ContactDeleteState extends State<ContactDelete>{
             CupertinoPageRoute<void>(
               builder: (context)=> ContactFormPage(
                 initialContact: contact,
-                initialGroupId: contact.id,
+                initialGroupId: targetId,
               )
             )
           );
@@ -284,7 +303,10 @@ class _ContactDeleteState extends State<ContactDelete>{
       onTap: (){
         Navigator.of(context).push(
           CupertinoPageRoute<void>(
-            builder: (context) => ContactDetailPage(contactId: contact.id),
+            builder: (context) => ContactDetailPage(
+              // listId: listId,
+              contactId: contact.id,
+            ),
           )
         );
       },
@@ -309,7 +331,7 @@ class ContactFormPage extends StatelessWidget{
       child:  SafeArea(
         child: Padding(
           padding: EdgeInsets.all(16.0), 
-          child: ContactForm(initialGroupId: initialGroupId),
+          child: ContactForm(initialGroupId: initialGroupId, initialContact: initialContact,),
           ),
         ),
     );
@@ -334,6 +356,11 @@ class _ContactFormState extends State<ContactForm>{
   late int _selectedGroupId; 
   @override
   void initState(){
+      debugPrint(
+        'Form initialized with contact ID: '
+        '${widget.initialContact?.id}, '
+        'Group ID: ${widget.initialGroupId}',
+      );
     super.initState();
     final contact = widget.initialContact;
     final lists = contactGroupsModel.lists;
@@ -369,6 +396,7 @@ class _ContactFormState extends State<ContactForm>{
     _firstNameController.dispose();
     _middleNameController.dispose();
     _lastNameController.dispose();
+    _suffixController.dispose();
   }
 
   void _submitForm(){
@@ -379,7 +407,20 @@ class _ContactFormState extends State<ContactForm>{
 
     final middle = _middleNameController.text.trim();
     final suff = _suffixController.text.trim();
-
+    final existingContact = widget.initialContact;
+    if(existingContact != null){
+      final updated = contactGroupsModel.updateContact(
+      contactId: existingContact.id,
+      fname: _firstNameController.text,
+      mname: middle.isEmpty ? null : middle, 
+      lname: _lastNameController.text,
+      suffix: suff.isEmpty ? null : suff,
+      targetGroupID: _selectedGroupId,
+    );
+    if( updated != null){
+      debugPrint("Updated ${updated.id}: ${updated.fname} ${updated.lname}");
+    }
+    }else{
     final created = contactGroupsModel.addContact(
       fname: _firstNameController.text,
       mname: middle.isEmpty ? null : middle, 
@@ -388,6 +429,7 @@ class _ContactFormState extends State<ContactForm>{
       targetGroupID: _selectedGroupId,
     );
     debugPrint("Added ${created.id}: ${created.fname} ${created.lname}");
+    }
 
     if(Navigator.of(context).canPop()){
       Navigator.of(context).pop();

@@ -190,49 +190,66 @@ Contact? updateContact({
   String? suffix,
   required int targetGroupID,
 }) {
-    final cleanedMname = (mname == null || mname.trim().isEmpty) ? null : mname.trim();
-    final cleanedSuffix = (suffix == null || suffix.trim().isEmpty) ? null : suffix.trim();
+  final contactIndex = allContacts.indexWhere(
+    (contact) => contact.id == contactId,
+  );
 
-    final updatedContact =Contact(
-      id: contactId, 
-      fname: fname.trim(),
-      mname: cleanedMname, 
-      lname: lname.trim(),
-      suffix: cleanedSuffix,
-    );
-    
-
-    final contactIndex = allContacts.indexWhere((c)=> c.id == contactId);
-    if(contactIndex == -1){
-      return null;
-    }
-    allContacts[contactIndex] = updatedContact;
-
-    final updatedLists = lists.map((group){
-      final containsContact = group.contacts.any((c)=> c.id == contactId);
-      final shouldBeInGroup = group.id == 0 || group.id == targetGroupID;
-      if(!containsContact && !shouldBeInGroup){
-        return group;
-      }
-      final nextContacts = group.contacts
-        .where((c)=> c.id != contactId)
-        .toList();
-      if(shouldBeInGroup){
-        nextContacts.add(updatedContact);
-        _sortContacts(nextContacts);
-      }
-      return ContactGroup._internal(
-        id: group.id, 
-        label: group.label,
-        permanent: group.permanent,
-        title: group.title,
-        contacts: nextContacts,
-      );
-
-    }).toList();
-
-    _listsNotifier.value =updatedLists;
-    return updatedContact;
+  if (contactIndex == -1) {
+    debugPrint('Contact $contactId not found!');
+    return null;
   }
 
+  // Create an updated object, preserving the original ID.
+  final updatedContact = Contact(
+    id: contactId,
+    fname: fname.trim(),
+    mname: (mname == null || mname.trim().isEmpty)
+        ? null
+        : mname.trim(),
+    lname: lname.trim(),
+    suffix: (suffix == null || suffix.trim().isEmpty)
+        ? null
+        : suffix.trim(),
+  );
+
+  // Replace the existing contact in the master list.
+  allContacts[contactIndex] = updatedContact;
+
+  // Rebuild every group.
+  final updatedLists = lists.map((group) {
+    // Remove all occurrences of the old contact.
+    final nextContacts = group.contacts
+        .where((contact) => contact.id != contactId)
+        .toList();
+
+    // Add exactly one copy to All iPhone and the selected group.
+    if (group.id == 0 || group.id == targetGroupID) {
+      nextContacts.add(updatedContact);
+    }
+
+    _sortContacts(nextContacts);
+
+    return ContactGroup._internal(
+      id: group.id,
+      label: group.label,
+      permanent: group.permanent,
+      title: group.title,
+      contacts: nextContacts,
+    );
+  }).toList();
+
+  // Notify all listening widgets.
+  _listsNotifier.value = updatedLists;
+
+  debugPrint('Contact updated: ID $contactId');
+  debugPrint('Master list size: ${allContacts.length}');
+
+  for (final group in updatedLists) {
+    debugPrint(
+      '${group.label}: ${group.contacts.map((c) => '${c.id}:${c.fname}').join(', ')}',
+    );
+  }
+
+  return updatedContact;
+}
 }

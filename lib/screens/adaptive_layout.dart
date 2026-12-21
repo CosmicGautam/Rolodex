@@ -55,8 +55,8 @@ class _AdaptiveLayoutState extends State<AdaptiveLayout>{
                   child:  ContactListDetail(listId: selectedListId),
                 ),
               ]
-              )
-        )
+              ),
+            ),
         ],
         ),
         ),

@@ -31,7 +31,7 @@ class _ContactGroupsView extends StatelessWidget{
   @override
   Widget build(BuildContext context){
     return CupertinoPageScaffold(
-      backgroundColor: CupertinoColors.extraLightBackgroundGray,
+      backgroundColor: CupertinoColors.darkBackgroundGray,
       child: CustomScrollView(
         slivers: [
           const CupertinoSliverNavigationBar(largeTitle: Text('Lists'),
@@ -67,8 +67,6 @@ class _ContactGroupsView extends StatelessWidget{
                     Padding(padding: EdgeInsetsGeometry.all(16),
                         child: DeleteContactButton(),
                         ),
-
-                        
                   ]
                 );
               }
