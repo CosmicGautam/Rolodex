@@ -211,7 +211,7 @@ Contact? updateContact({
         ? null
         : suffix.trim(),
   );
-
+  
   // Replace the existing contact in the master list.
   allContacts[contactIndex] = updatedContact;
 

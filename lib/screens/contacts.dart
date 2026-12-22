@@ -118,7 +118,10 @@ class ContactListSection extends StatelessWidget {
                     );
                     Navigator.of(context).push(
                       CupertinoPageRoute<void>(
-                        builder: (context) => ContactDetailPage(contactId: contact.id),
+                        builder: (context) => ContactDetailPage(
+                          contactId: contact.id,
+                          listId: listId,
+                        ),
                         
                       ),
                     );
@@ -153,32 +156,32 @@ class ContactDelete extends StatefulWidget{
 
 class _ContactDeleteState extends State<ContactDelete>{
   
-  void _confirmDelete(Contact contact){
-    showCupertinoDialog<void>(
-    context: context, 
-    builder: (BuildContext dialogContext)=> 
-    CupertinoAlertDialog(
-      title: const Text('Delete Contact'),
-      content: Text('Delete ${contact.fname} ${contact.lname}?'),
-      actions: <CupertinoDialogAction>[
-        CupertinoDialogAction(
-          isDefaultAction: true,
-          onPressed: () {
-            Navigator.of(dialogContext).pop();
-            },
-          child: const Text('Cancel'),
-        ),
-        CupertinoDialogAction(
-          isDestructiveAction: true,
-          onPressed: (){
-            contactGroupsModel.deleteContact(contact.id);
-            Navigator.of(dialogContext).pop();
-          },
-          child: const Text('Delete'),
-        )
-      ]
-    ));
-  }
+  // void _confirmDelete(Contact contact){
+  //   showCupertinoDialog<void>(
+  //   context: context, 
+  //   builder: (BuildContext dialogContext)=> 
+  //   CupertinoAlertDialog(
+  //     title: const Text('Delete Contact'),
+  //     content: Text('Delete ${contact.fname} ${contact.lname}?'),
+  //     actions: <CupertinoDialogAction>[
+  //       CupertinoDialogAction(
+  //         isDefaultAction: true,
+  //         onPressed: () {
+  //           Navigator.of(dialogContext).pop();
+  //           },
+  //         child: const Text('Cancel'),
+  //       ),
+  //       CupertinoDialogAction(
+  //         isDestructiveAction: true,
+  //         onPressed: (){
+  //           contactGroupsModel.deleteContact(contact.id);
+  //           Navigator.of(dialogContext).pop();
+  //         },
+  //         child: const Text('Delete'),
+  //       )
+  //     ]
+  //   ));
+  // }
 
   @override 
   Widget build(BuildContext context){
@@ -295,6 +298,7 @@ class _ContactDeleteState extends State<ContactDelete>{
             )
           );
         }
+        return null;
       },
       onDismissed: (direction){
         contactGroupsModel.deleteContact(contact.id);
@@ -369,13 +373,23 @@ class _ContactFormState extends State<ContactForm>{
       lists.any((group) => group.id == widget.initialGroupId);
       _selectedGroupId = hasInitial ? widget.initialGroupId!
       : (lists.isNotEmpty ? lists.first.id : 0);
+
+      //Populate fields during edit
     if (contact != null){
       _firstNameController.text = contact.fname;
       _middleNameController.text = contact.mname ?? '';
       _lastNameController.text = contact.lname;
       _suffixController.text = contact.suffix ?? '';
     }
-    int? resolveGroupId = widget.initialGroupId;
+
+
+    int? resolveGroupId;
+    final requestedGroupId = widget.initialGroupId;
+    //Find group
+    if(requestedGroupId!= null && lists.any((group)=> group.id == requestedGroupId)){
+      resolveGroupId = requestedGroupId;
+    }
+    //If no valid group
     if(resolveGroupId == null && contact != null){
       for(final group in lists){
         if(group.id== 0 && group.contacts.any((c)=> c.id == contact.id)){
@@ -384,10 +398,19 @@ class _ContactFormState extends State<ContactForm>{
         }
       }
     }
-    final hasValidGroup = resolveGroupId != null && lists.any((g)=> g.id == resolveGroupId);
-    _selectedGroupId = hasValidGroup
-    ? resolveGroupId
-    : (lists.isNotEmpty ? lists.first.id : 0);
+    //Contact not in a custom group
+    if(resolveGroupId == null && contact!=null){
+      final allContatcsGroup = lists.where(
+        (group)=> group.id == 0 &&
+        group.contacts.any((c)=> c.id == contact.id),
+      );
+      if(allContatcsGroup.isNotEmpty){
+        resolveGroupId = 0;
+      }
+    }
+    //Final fallback
+    _selectedGroupId = resolveGroupId ??
+      (lists.isNotEmpty ? lists.first.id : 0);
   }
 
   @override
